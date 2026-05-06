@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Noun Sorting Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Andika&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            /* Bright, high-contrast colors for visibility */
+            --countable-color: #5dade2;   /* Bright Blue */
+            --uncountable-color: #ffb347; /* Bright Orange */
+            --learner-font: 'Andika', 'Century Gothic', sans-serif;
+        }
+        
+        body { 
+            font-family: var(--learner-font); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            background-color: #1a252f; /* Slightly darker for better contrast */
+            margin: 0; 
+            height: 100vh; 
+            overflow: hidden; 
+            color: white;
+            touch-action: none; 
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        #fullscreen-btn {
+            padding: 30px 60px;
+            font-size: 32px;
+            font-weight: bold;
+            font-family: var(--learner-font);
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            margin-top: 15%;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+
+        .game-container { 
+            display: none; 
+            justify-content: space-between; 
+            width: 100vw; 
+            height: 100vh; 
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .drop-zone {
+            width: 42%;
+            height: 92%;
+            border: 8px dashed rgba(255,255,255,0.2);
+            border-radius: 50px;
+            background-color: rgba(255,255,255,0.03);
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            position: relative;
+        }
+
+        /* MASSIVE HEADERS WITH BACKGROUND PILLS */
+        .drop-zone h2 {
+            font-size: 5.5rem; /* Even bigger size */
+            margin: 20px 0;
+            padding: 10px 40px;
+            text-transform: lowercase; 
+            font-weight: 800;
+            text-align: center;
+            pointer-events: none;
+            border-radius: 100px;
+            background: rgba(0, 0, 0, 0.4); /* Dark background to make text pop */
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        #left-box h2 { color: var(--countable-color); border: 4px solid var(--countable-color); }
+        #right-box h2 { color: var(--uncountable-color); border: 4px solid var(--uncountable-color); }
+
+        .center-display {
+            width: 16%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .food-item {
+            width: 280px;
+            height: 280px;
+            object-fit: contain;
+            background: white;
+            padding: 20px;
+            border-radius: 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            cursor: grab;
+            touch-action: none;
+            z-index: 500;
+            position: relative;
+        }
+
+        .food-item.placed {
+            width: 140px;
+            height: 140px;
+            margin: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+            cursor: default;
+            position: static !important;
+        }
+
+        .food-item.dragging {
+            opacity: 0.9;
+            cursor: grabbing;
+            position: fixed; 
+            pointer-events: none;
+            width: 280px;
+            height: 280px;
+            z-index: 9999;
+        }
+
+        .feedback-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 250px;
+            display: none;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        .items-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            padding: 20px;
+            width: 100%;
+        }
+
+        #win-message {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #27ae60;
+            padding: 80px;
+            border-radius: 50px;
+            text-align: center;
+            font-size: 5rem;
+            font-weight: bold;
+            box-shadow: 0 0 100px rgba(0,0,0,0.8);
+            z-index: 2000;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <button id="fullscreen-btn">View Full Screen</button>
+
+    <div id="win-message">You did great! 🎉</div>
+
+    <div class="game-container" id="game-ui">
+        <div id="left-box" class="drop-zone" data-type="countable">
+            <h2>a / number</h2>
+            <div class="feedback-icon" id="check-left">✅</div>
+            <div class="feedback-icon" id="x-left">❌</div>
+            <div class="items-container"></div>
+        </div>
+
+        <div class="center-display" id="pantry"></div>
+
+        <div id="right-box" class="drop-zone" data-type="uncountable">
+            <h2>some</h2>
+            <div class="feedback-icon" id="check-right">✅</div>
+            <div class="feedback-icon" id="x-right">❌</div>
+            <div class="items-container"></div>
+        </div>
+    </div>
+
+    <audio id="sound-correct" src="https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3"></audio>
+    <audio id="sound-wrong" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3"></audio>
+
+    <script>
+        let inventory = [
+            { src: 'https://ik.imagekit.io/3cmdu72xx/a%20hot%20dog.png', type: 'countable' },
+            { src: 'https://ik.imagekit.io/3cmdu72xx/milk.png', type: 'uncountable' },
+            { src: 'https://ik.imagekit.io/3cmdu72xx/a%20hamburger.png', type: 'countable' },
+            { src: 'https://ik.imagekit.io/3cmdu72xx/water.png', type: 'uncountable' },
+            { src: 'https://ik.imagekit.io/3cmdu72xx/two%20hot%20dogs.png', type: 'countable' },
+            { src: 'https://ik.imagekit.io/3cmdu72xx/juice.png', type: 'uncountable' },
+            { src: 'https://ik.imagekit.io/3cmdu72xx/salad.avif', type: 'uncountable' },
+            { src: 'https://ik.imagekit.io/3cmdu72xx/2%20hamburgers.png', type: 'countable' },
+            { src: 'https://ik.imagekit.io/3cmdu72xx/ice%20cream.png', type: 'uncountable' }
+        ];
+
+        // Shuffle logic
+        inventory = inventory.sort(() => Math.random() - 0.5);
+
+        let currentIndex = 0;
+        let activeItem = null;
+        const gameUI = document.getElementById('game-ui');
+        const pantry = document.getElementById('pantry');
+        const fsBtn = document.getElementById('fullscreen-btn');
+
+        fsBtn.onclick = () => {
+            if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+            fsBtn.style.display = 'none';
+            gameUI.style.display = 'flex';
+            loadNextItem();
+        };
+
+        function loadNextItem() {
+            if (currentIndex >= inventory.length) {
+                document.getElementById('win-message').style.display = 'block';
+                return;
+            }
+            pantry.innerHTML = '';
+            const itemData = inventory[currentIndex];
+            const img = document.createElement('img');
+            img.src = itemData.src;
+            img.className = 'food-item';
+            img.dataset.answer = itemData.type;
+            
+            img.onpointerdown = handlePointerDown;
+            pantry.appendChild(img);
+        }
+
+        function handlePointerDown(e) {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            
+            activeItem = e.target;
+            if (activeItem.classList.contains('placed')) return;
+
+            activeItem.setPointerCapture(e.pointerId); 
+            activeItem.classList.add('dragging');
+            
+            const onPointerMove = (ev) => {
+                activeItem.style.left = ev.pageX - activeItem.offsetWidth / 2 + 'px';
+                activeItem.style.top = ev.pageY - activeItem.offsetHeight / 2 + 'px';
+            };
+
+            const onPointerUp = (ev) => {
+                activeItem.releasePointerCapture(ev.pointerId);
+                document.removeEventListener('pointermove', onPointerMove);
+                document.removeEventListener('pointerup', onPointerUp);
+                
+                const dropTarget = document.elementFromPoint(ev.clientX, ev.clientY);
+                const zone = dropTarget ? dropTarget.closest('.drop-zone') : null;
+                
+                if (zone) {
+                    validate(zone, activeItem.dataset.answer);
+                } else {
+                    resetItem();
+                }
+            };
+
+            document.addEventListener('pointermove', onPointerMove);
+            document.addEventListener('pointerup', onPointerUp);
+        }
+
+        function resetItem() {
+            activeItem.classList.remove('dragging');
+            activeItem.style.position = 'relative';
+            activeItem.style.left = 'auto';
+            activeItem.style.top = 'auto';
+        }
+
+        function validate(zone, answer) {
+            const isCorrect = zone.dataset.type === answer;
+            const sound = document.getElementById(isCorrect ? 'sound-correct' : 'sound-wrong');
+            const feedback = zone.querySelector(isCorrect ? '.feedback-icon[id^="check"]' : '.feedback-icon[id^="x"]');
+            
+            sound.play();
+            feedback.style.display = 'block';
+            setTimeout(() => feedback.style.display = 'none', 800);
+
+            if (isCorrect) {
+                activeItem.classList.remove('dragging');
+                activeItem.classList.add('placed');
+                activeItem.onpointerdown = null;
+                zone.querySelector('.items-container').appendChild(activeItem);
+                currentIndex++;
+                setTimeout(loadNextItem, 300);
+            } else {
+                resetItem();
+            }
+        }
+
+        document.addEventListener('dragstart', (e) => e.preventDefault());
+    </script>
+</body>
+</html>
